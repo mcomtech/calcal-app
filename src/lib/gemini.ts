@@ -29,12 +29,20 @@ export async function analyzeFoodImageBase64(
   imageBase64: string,
   mimeType: string,
 ): Promise<NutritionJson> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("Missing GEMINI_API_KEY.");
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) {
+    throw new Error(
+      "Missing GEMINI_API_KEY — get a key at https://aistudio.google.com/apikey and add it to .env.local (local) or Vercel → Environment Variables (server-only, not NEXT_PUBLIC_).",
+    );
+  }
+
+  // gemini-1.5-* is retired for many API keys; default to a current vision-capable model.
+  const modelName =
+    process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
 
   const genAI = new GoogleGenerativeAI(key);
   const model = genAI.getGenerativeModel({
-    model: "gemini-1.5-pro",
+    model: modelName,
     systemInstruction: SYSTEM_PROMPT,
   });
 

@@ -10,8 +10,21 @@ import { getStorage } from "firebase-admin/storage";
 
 let adminApp: App | null = null;
 
+/** Vercel / .env บางครั้งมีเครื่องหมายคำพูดครอบ JSON ทั้งก้อน เช่น '{"type":...}' ทำให้ JSON.parse พัง */
+function normalizeServiceAccountEnv(raw: string): string {
+  let s = raw.trim().replace(/^\uFEFF/, "");
+  if (s.startsWith("base64:")) return s;
+  if (
+    (s.startsWith("'") && s.endsWith("'")) ||
+    (s.startsWith('"') && s.endsWith('"'))
+  ) {
+    s = s.slice(1, -1).trim();
+  }
+  return s;
+}
+
 function parseServiceAccountJson(raw: string): Record<string, unknown> {
-  const trimmed = raw.trim();
+  const trimmed = normalizeServiceAccountEnv(raw);
   if (trimmed.startsWith("base64:")) {
     const buf = Buffer.from(trimmed.slice("base64:".length).trim(), "base64");
     return JSON.parse(buf.toString("utf8")) as Record<string, unknown>;
