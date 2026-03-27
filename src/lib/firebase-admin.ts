@@ -6,7 +6,6 @@ import {
 } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
 
 let adminApp: App | null = null;
 
@@ -50,13 +49,17 @@ export function getAdminApp(): App {
 
   const serviceAccount = parseServiceAccountJson(raw);
   const projectId =
-    (serviceAccount.project_id as string) ||
+    (serviceAccount.project_id as string | undefined) ||
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (!projectId) {
+    throw new Error(
+      "Could not resolve Firebase projectId (service account JSON or NEXT_PUBLIC_FIREBASE_PROJECT_ID).",
+    );
+  }
 
   adminApp = initializeApp({
     credential: cert(serviceAccount as Parameters<typeof cert>[0]),
     projectId,
-    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   });
 
   return adminApp;
@@ -68,10 +71,4 @@ export function getAdminAuth() {
 
 export function getAdminDb() {
   return getFirestore(getAdminApp());
-}
-
-export function getAdminBucket() {
-  const bucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
-  if (!bucket) throw new Error("Missing NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET.");
-  return getStorage(getAdminApp()).bucket(bucket);
 }

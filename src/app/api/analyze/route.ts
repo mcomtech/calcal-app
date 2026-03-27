@@ -1,12 +1,12 @@
+import { put } from "@vercel/blob";
 import { FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { analyzeFoodImageBase64 } from "@/lib/gemini";
 import { mealAiAdvice } from "@/lib/meal-advice";
-import { getAdminAuth, getAdminBucket, getAdminDb } from "@/lib/firebase-admin";
+import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
 
 export const runtime = "nodejs";
-/** Vercel: allow Gemini + Storage long enough on Pro; Hobby max is 10s unless changed in dashboard */
 export const maxDuration = 60;
 
 type Body = {
@@ -53,22 +53,28 @@ export async function POST(req: Request) {
           ? "webp"
           : "jpg";
     const mealId = randomUUID();
-    const objectPath = `users/${userId}/meals/${mealId}.${ext}`;
+    const pathname = `meals/${userId}/${mealId}.${ext}`;
 
     const buffer = Buffer.from(rawBase64, "base64");
-    const file = getAdminBucket().file(objectPath);
-    await file.save(buffer, {
+
+    const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
+    if (!blobToken?.trim()) {
+      return NextResponse.json(
+        {
+          error:
+            "Missing BLOB_READ_WRITE_TOKEN — enable Vercel Blob for this project and add the token in Vercel → Storage → Environment Variables, or pull env with `vercel env pull`.",
+        },
+        { status: 500 },
+      );
+    }
+
+    const blob = await put(pathname, buffer, {
+      access: "public",
       contentType: mimeType,
-      resumable: false,
-      metadata: {
-        cacheControl: "public, max-age=31536000",
-      },
+      token: blobToken,
     });
 
-    const [imageUrl] = await file.getSignedUrl({
-      action: "read",
-      expires: Date.now() + 1000 * 60 * 60 * 24 * 365 * 5,
-    });
+    const imageUrl = blob.url;
 
     const aiAdvice = mealAiAdvice(nutrition.protein);
 
