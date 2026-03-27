@@ -10,6 +10,15 @@ import { getStorage } from "firebase-admin/storage";
 
 let adminApp: App | null = null;
 
+function parseServiceAccountJson(raw: string): Record<string, unknown> {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("base64:")) {
+    const buf = Buffer.from(trimmed.slice("base64:".length).trim(), "base64");
+    return JSON.parse(buf.toString("utf8")) as Record<string, unknown>;
+  }
+  return JSON.parse(trimmed) as Record<string, unknown>;
+}
+
 export function getAdminApp(): App {
   if (adminApp) return adminApp;
 
@@ -22,11 +31,11 @@ export function getAdminApp(): App {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
   if (!raw) {
     throw new Error(
-      "Missing FIREBASE_SERVICE_ACCOUNT_KEY (JSON string of service account).",
+      "Missing FIREBASE_SERVICE_ACCOUNT_KEY — add the service account JSON in .env.local (local) or Vercel → Environment Variables (Production).",
     );
   }
 
-  const serviceAccount = JSON.parse(raw) as Record<string, unknown>;
+  const serviceAccount = parseServiceAccountJson(raw);
   const projectId =
     (serviceAccount.project_id as string) ||
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
