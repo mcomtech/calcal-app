@@ -17,6 +17,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dailyAdviceThai } from "@/lib/meal-advice";
 import { formatFirestoreError } from "@/lib/firestore-errors";
 import { getAuthClient, getDb } from "@/lib/firebase";
+import { parseApiJsonResponse } from "@/lib/parse-api-json";
+import { resizeImageForUpload } from "@/lib/resize-image";
 import { ensureUserProfile } from "@/lib/user-profile";
 import type { MealDoc, UserProfile } from "@/types/models";
 
@@ -116,20 +118,29 @@ export default function DashboardClient() {
       setError(null);
       setUploading(true);
       try {
-        const base64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const r = reader.result;
-            if (typeof r !== "string") {
-              reject(new Error("อ่านไฟล์ไม่สำเร็จ"));
-              return;
-            }
-            const parts = r.split(",");
-            resolve(parts[1] ?? "");
-          };
-          reader.onerror = () => reject(new Error("อ่านไฟล์ไม่สำเร็จ"));
-          reader.readAsDataURL(file);
-        });
+        let base64: string;
+        let mimeType: string;
+        try {
+          const out = await resizeImageForUpload(file);
+          base64 = out.base64;
+          mimeType = out.mimeType;
+        } catch {
+          const raw = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const r = reader.result;
+              if (typeof r !== "string") {
+                reject(new Error("อ่านไฟล์ไม่สำเร็จ"));
+                return;
+              }
+              resolve(r.split(",")[1] ?? "");
+            };
+            reader.onerror = () => reject(new Error("อ่านไฟล์ไม่สำเร็จ"));
+            reader.readAsDataURL(file);
+          });
+          base64 = raw;
+          mimeType = file.type || "image/jpeg";
+        }
         const idToken = await user.getIdToken();
         const res = await fetch("/api/analyze", {
           method: "POST",
@@ -139,11 +150,15 @@ export default function DashboardClient() {
           },
           body: JSON.stringify({
             imageBase64: base64,
-            mimeType: file.type || "image/jpeg",
+            mimeType,
           }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "วิเคราะห์ไม่สำเร็จ");
+        const data = await parseApiJsonResponse(res);
+        if (!res.ok) {
+          throw new Error(
+            String(data.error ?? data.message ?? "วิเคราะห์ไม่สำเร็จ"),
+          );
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : "อัปโหลดล้มเหลว");
       } finally {

@@ -6,6 +6,8 @@ import { mealAiAdvice } from "@/lib/meal-advice";
 import { getAdminAuth, getAdminBucket, getAdminDb } from "@/lib/firebase-admin";
 
 export const runtime = "nodejs";
+/** Vercel: allow Gemini + Storage long enough on Pro; Hobby max is 10s unless changed in dashboard */
+export const maxDuration = 60;
 
 type Body = {
   imageBase64: string;
