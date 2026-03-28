@@ -2,6 +2,7 @@ import { put } from "@vercel/blob";
 import { FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
+import { resolveBlobReadWriteToken } from "@/lib/blob-token";
 import { analyzeFoodImageBase64 } from "@/lib/gemini";
 import { mealAiAdvice } from "@/lib/meal-advice";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
@@ -57,12 +58,12 @@ export async function POST(req: Request) {
 
     const buffer = Buffer.from(rawBase64, "base64");
 
-    const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
-    if (!blobToken?.trim()) {
+    const blobToken = resolveBlobReadWriteToken();
+    if (!blobToken) {
       return NextResponse.json(
         {
           error:
-            "Missing BLOB_READ_WRITE_TOKEN — enable Vercel Blob for this project and add the token in Vercel → Storage → Environment Variables, or pull env with `vercel env pull`.",
+            "Missing Blob read-write token. In Vercel: Storage → your Blob store → confirm the env (often BLOB_READ_WRITE_TOKEN, or PREFIX_BLOB_READ_WRITE_TOKEN if you set a prefix). Enable it for Production/Preview/Development as needed, redeploy, and run `vercel env pull` for local dev.",
         },
         { status: 500 },
       );
